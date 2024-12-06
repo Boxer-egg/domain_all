@@ -13,6 +13,7 @@ dependencies = [
     "pycares>=4.4.0",
     "pyopenssl>=24.2.1",
     "loguru>=0.7.2",
+    "aiohttp>=3.11.10",
 ]
 requires-python = ">=3.13"
 readme = "README.md"

@@ -1,8 +1,12 @@
+
 import ssl
 import socket
+import json
 import OpenSSL
 import requests
 from bs4 import BeautifulSoup
+from aiohttp import ClientSession, TCPConnector
+import asyncio
 
 url = "https://www.bilibili.cn"
 headers = {
@@ -17,9 +21,10 @@ r = requests.get(url, headers=headers)
 soup = BeautifulSoup(r.text, "lxml")
 
 # 打印实际编码
-print("Response encoding:", r.encoding)
+# print("Response encoding:", r.encoding)
 
-#todo: 添加"http://"
+# todo: 添加"http://"
+
 
 def check_dn_tdk(domain):
     """
@@ -55,6 +60,8 @@ def check_dn_ssl(domain):
         # 建立TCP链接,得到一个TCP，socket对象。
         with context.wrap_socket(sock, server_hostname=domain) as sscok:
             # 获取证书并转换成OpenSSL对象
+            # server_hostname=domain 参数用于支持 SNI（Server Name Indication），
+            # 指示 SSL 握手时应向服务器发送请求的具体域名，确保与服务器提供的 SSL 证书匹配。
             cert = sscok.getpeercert(True)
             x509 = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_ASN1, cert)
 
@@ -69,8 +76,51 @@ def check_dn_ssl(domain):
             }
             return cert_info
 
-dn="www.bilibili.com"
 
-test2=check_dn_tdk(dn)
+# dn = "www.bilibili.com"
 
-print(f",\n{test2}")
+# test2 = check_dn_tdk(dn)
+
+# print(f",\n{test2}")
+
+
+async def async_check_dn_ssl(session, domain):
+    try:
+        async with session.get(f"https://{domain}", timeout=3) as response:
+            cert = response.connection.transport.get_extra_info(
+                "ssl_object"
+            ).getpeercert(True)
+            x509 = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_ASN1, cert)
+
+            cert_info = {
+                "归属": x509.get_issuer().CN,
+                "主题": x509.get_subject().CN,
+                "get_notBefore": x509.get_notBefore().decode(),
+                "get_notAfter": x509.get_notAfter().decode(),
+                "序列号": x509.get_serial_number(),
+            }
+            return {domain: cert_info}
+    except Exception as e:
+        return {domain: f"Error:{e}"}
+
+
+async def run_async_check_dn_ssl():
+    ssl_context = ssl.create_default_context()
+    ssl_context.check_hostname = False
+    ssl_context.verify_mode = ssl.CERT_NONE
+    dn_list = ["bilibili.com", "baidu.com", "36kr.com", "leiphone.com"]
+
+    conn = TCPConnector(ssl=ssl_context)
+    async with ClientSession(connector=conn) as session:
+        tasks = [async_check_dn_ssl(session, domain) for domain in dn_list]
+        results = await asyncio.gather(*tasks)
+        # 用`asyncio.gather`来等待这些任务完成
+        for result in results:
+            #print(result)
+            fmt_json = json.dumps(result,indent=2,ensure_ascii=False)
+            print(fmt_json)
+            
+
+
+if __name__ == "__main__":
+    asyncio.run(run_async_check_dn_ssl())

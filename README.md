@@ -1,1 +1,16 @@
-# myself_code_domainQuickwork
+# domainQuickwork_tdk_SSL
+
+
+
+## 项目目标
+1. 输入域名，获得TDK和SSL
+
+
+## 起源
+平时都用gpt生成代码。以为自己了解Python了呢，这会因为工作内容的原因，~~下班了就尝试自己写下Python。~~
+
+
+
+## 目标
+不知道能写成什么样字，相信我自己。
+争取理解代码，能自己写代码。
