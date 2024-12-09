@@ -87,17 +87,26 @@ def check_dn_ssl(domain):
 async def async_check_dn_ssl(session, domain):
     try:
         async with session.get(f"https://{domain}", timeout=3) as response:
-            cert = response.connection.transport.get_extra_info(
-                "ssl_object"
-            ).getpeercert(True)
-            x509 = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_ASN1, cert)
+            ssl_context = response.connection.transport.get_extra_info('ssl_object')
+            #cert = response._protocol.transport.get_extra_info("ssl_object").getpeercert(True)
+            if not ssl_context:
+                return {domain:"错误：没有可用的SSL上下文"}
+            
+            der_cert=ssl_context.getpeercert(binary_form=True)
+            if not der_cert:
+                return {domain:"错误：没有可用的证书数据"}
+
+
+
+            x509 = OpenSSL.crypto.load_certificate(OpenSSL.crypto.FILETYPE_ASN1, der_cert)
 
             cert_info = {
                 "归属": x509.get_issuer().CN,
                 "主题": x509.get_subject().CN,
-                "get_notBefore": x509.get_notBefore().decode(),
-                "get_notAfter": x509.get_notAfter().decode(),
+                "开始": x509.get_notBefore().decode(),
+                "结束": x509.get_notAfter().decode(),
                 "序列号": x509.get_serial_number(),
+                "版本":x509.get_version()+1
             }
             return {domain: cert_info}
     except Exception as e:
@@ -106,9 +115,9 @@ async def async_check_dn_ssl(session, domain):
 
 async def run_async_check_dn_ssl():
     ssl_context = ssl.create_default_context()
-    ssl_context.check_hostname = False
-    ssl_context.verify_mode = ssl.CERT_NONE
-    dn_list = ["bilibili.com", "baidu.com", "36kr.com", "leiphone.com"]
+    #ssl_context.check_hostname = False
+    #ssl_context.verify_mode = ssl.CERT_NONE
+    dn_list = ["ftchinese.com", "baidu.com", "beian.miit.gov.cn", "qq.com"] 
 
     conn = TCPConnector(ssl=ssl_context)
     async with ClientSession(connector=conn) as session:
@@ -116,9 +125,11 @@ async def run_async_check_dn_ssl():
         results = await asyncio.gather(*tasks)
         # 用`asyncio.gather`来等待这些任务完成
         for result in results:
-            #print(result)
-            fmt_json = json.dumps(result,indent=2,ensure_ascii=False)
-            print(fmt_json)
+            if isinstance(result,dict):
+                print(json.dumps(result,indent=2,ensure_ascii=False))
+            else:
+                print(f"有错误{str(result)}")
+
             
 
 
